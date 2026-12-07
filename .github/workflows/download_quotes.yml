@@ -2,8 +2,9 @@ name: Archive Sisal quote PDFs
 
 on:
   schedule:
-    # GitHub Actions cron uses UTC; run at minute 7 each hour.
-    - cron: "7 * * * *"
+    # Every hour on the hour, from 08:00 through 23:00 in Italy.
+    - cron: "0 8-23 * * *"
+      timezone: "Europe/Rome"
   workflow_dispatch:
 
 permissions:
