@@ -121,6 +121,7 @@ def main() -> int:
     schedule = os.getenv("GITHUB_EVENT_SCHEDULE", "")
     event_name = os.getenv("GITHUB_EVENT_NAME", "")
     now = datetime.now(TZ)
+    marker_path = None
 
     if schedule == RESULTS_SCHEDULE:
         with requests.Session() as session:
