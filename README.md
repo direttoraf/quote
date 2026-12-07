@@ -28,9 +28,9 @@ The configured destination is `/quote_gpt`, matching the Dropbox folder path.
 
 ## Run
 
-GitHub Actions runs every day at minutes 00 of each hour from 08:00 through 23:00 in the Europe/Rome timezone. It can also be started manually from **Actions → Archive Sisal quote PDFs → Run workflow**.
+GitHub Actions runs every day at minute 50 of each hour from 07:00 through 23:00 in the Europe/Rome timezone (that is, 07:50, 08:50, ..., 23:50). It can also be started manually from **Actions → Archive Sisal quote PDFs → Run workflow**.
 
-GitHub scheduled workflows use UTC and can be delayed by platform load. They are not guaranteed to start at an exact minute. The script records failures in the Actions log and fails the run if any of the eight PDFs cannot be downloaded or uploaded.
+GitHub scheduled workflows can be delayed by platform load and are not guaranteed to start at the exact minute. The script records failures in the Actions log and fails the run if any of the eight PDFs cannot be downloaded or uploaded.
 
 ## Sources
 
