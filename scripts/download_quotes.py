@@ -84,10 +84,10 @@ def main() -> int:
         marker_path = None
     elif schedule == BACKUP_SCHEDULE:
         # Backup ticks run every five minutes. Catch the :50 snapshot if the
-        # primary scheduled run is delayed, including a short rollover grace.
+        # primary scheduled run is delayed, including a ten-minute rollover grace.
         if now.minute >= 50:
             target = now.replace(minute=50, second=0, microsecond=0)
-        elif now.minute < 5:
+        elif now.minute < 10:
             previous = now - timedelta(hours=1)
             target = previous.replace(minute=50, second=0, microsecond=0)
         else:
