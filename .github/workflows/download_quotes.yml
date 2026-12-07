@@ -2,8 +2,8 @@ name: Archive Sisal quote PDFs
 
 on:
   schedule:
-    # Every hour on the hour, from 08:00 through 23:00 in Italy.
-    - cron: "0 8-23 * * *"
+    # Every hour at :50, from 07:50 through 23:50 in Italy.
+    - cron: "50 7-23 * * *"
       timezone: "Europe/Rome"
   workflow_dispatch:
 
