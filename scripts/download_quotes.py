@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import dropbox
 import requests
-from dropbox.exceptions import ApiError, AuthError
+from dropbox.exceptions import ApiError
 from dropbox.files import WriteMode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +19,7 @@ SOURCES = ROOT / "config" / "sources.json"
 TZ = ZoneInfo("Europe/Rome")
 DROPBOX_ROOT = os.getenv("DROPBOX_ROOT", "/Quote_gpt").rstrip("/")
 TIMEOUT = (20, 90)
+ANTEPOST_SCHEDULE = "0 12,20 * * *"
 
 
 def get_dropbox_client() -> dropbox.Dropbox:
@@ -39,7 +40,6 @@ def ensure_folder(dbx: dropbox.Dropbox, path: str) -> None:
         dbx.files_create_folder_v2(path, autorename=False)
         print(f"Created Dropbox folder: {path}")
     except ApiError as exc:
-        # A folder already existing is expected for repeated hourly runs.
         if exc.error.is_path() and exc.error.get_path().is_conflict():
             return
         raise
@@ -60,6 +60,13 @@ def download_pdf(session: requests.Session, name: str, url: str) -> bytes:
 def main() -> int:
     with SOURCES.open(encoding="utf-8") as handle:
         sources = json.load(handle)
+
+    # The dedicated twice-daily schedule uploads only Antepost.
+    schedule = os.getenv("GITHUB_EVENT_SCHEDULE", "")
+    if schedule == ANTEPOST_SCHEDULE:
+        sources = [item for item in sources if item["name"] == "Antepost"]
+        if not sources:
+            raise RuntimeError("Antepost source is missing from config/sources.json")
 
     now = datetime.now(TZ)
     day_folder = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}"
