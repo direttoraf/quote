@@ -12,11 +12,11 @@ Downloads the eight standard Sisal quote PDFs every hour and archives each snaps
     Antepost_YYYYMMDD_HHMMSS.pdf
 ```
 
-Times in filenames and folder dates use the `Europe/Rome` timezone. Each run creates a new timestamped snapshot; previous files are never overwritten.
+Times in filenames and folder dates use the `Europe/Rome` timezone. Each acquisition creates a timestamped snapshot; previous files are never overwritten.
 
 ## Configure Dropbox credentials
 
-This workflow uses a Dropbox API app with **Full Dropbox** access and an OAuth refresh token. Add these three repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
+This workflow uses a Dropbox API app with **Full Dropbox** access and an OAuth refresh token. Add these repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
 
 - `DROPBOX_APP_KEY`
 - `DROPBOX_APP_SECRET`
@@ -26,13 +26,14 @@ The Dropbox app needs the `files.content.write` and `files.metadata.read` scopes
 
 The configured destination is `/quote_gpt`, matching the Dropbox folder path.
 
-## Run
+## Schedule
 
-- The eight standard PDFs are downloaded every day at minute 50 of each hour from 07:50 through 23:50 (Europe/Rome).
-- The Antepost PDF is downloaded separately every day at 12:00 and 20:00 (Europe/Rome).
-- A manual run downloads all nine PDFs.
+- Eight standard PDFs: daily at minute 50 of every hour from 07:50 through 23:50 (Europe/Rome).
+- Antepost only: daily at 12:00 and 20:00 (Europe/Rome).
+- Recovery checks: every five minutes between 07:00 and 23:59. They act only in a short window around each :50 slot, retry a missed standard archive, and use a Dropbox completion marker to avoid duplicate hourly snapshots.
+- Manual run: downloads all nine PDFs.
 
-GitHub scheduled workflows can be delayed by platform load and are not guaranteed to start at the exact minute. The script records failures in the Actions log and fails the run if any requested PDF cannot be downloaded or uploaded.
+GitHub scheduled workflows can still be delayed or skipped by platform load. The recovery checks improve resilience but cannot guarantee exact-minute execution or recover from a prolonged GitHub outage. The script records failures in the Actions log and fails the run if any requested PDF cannot be downloaded or uploaded.
 
 ## Sources
 
