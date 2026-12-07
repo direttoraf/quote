@@ -5,7 +5,7 @@ Downloads the eight official Sisal quote PDFs every hour and archives each snaps
 ## Dropbox layout
 
 ```text
-/Quote_gpt/
+/quote_gpt/
   YYYY-MM-DD/
     Altri_sport_YYYYMMDD_HHMMSS.pdf
     Basket_Giorno_YYYYMMDD_HHMMSS.pdf
@@ -16,15 +16,15 @@ Times in filenames and folder dates use the `Europe/Rome` timezone. Each run cre
 
 ## Configure Dropbox credentials
 
-This workflow uses a Dropbox API app with **Full Dropbox** or appropriately scoped access and an OAuth refresh token. Add these three repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
+This workflow uses a Dropbox API app with **Full Dropbox** access and an OAuth refresh token. Add these three repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
 
 - `DROPBOX_APP_KEY`
 - `DROPBOX_APP_SECRET`
 - `DROPBOX_REFRESH_TOKEN`
 
-The Dropbox app needs at least `files.content.write` and `files.content.read` (and `files.metadata.read` if required by the app configuration). Generate an OAuth refresh token for the app and authorize it for the Dropbox account containing `/Quote_gpt`.
+The Dropbox app needs the `files.content.write` and `files.metadata.read` scopes. The OAuth authorization must be granted to the Dropbox account containing `/quote_gpt`.
 
-The configured root is `/Quote_gpt`. Change `DROPBOX_ROOT` in the workflow if your destination folder is elsewhere. The shared link supplied for the destination resolves to the Dropbox folder named **Quote_gpt**.
+The configured destination is `/quote_gpt`, matching the Dropbox folder path.
 
 ## Run
 
