@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Download Sisal quote PDFs and archive timestamped snapshots on Dropbox."""
+"""Download Sisal quote/result PDFs and archive timestamped snapshots on Dropbox."""
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qs, urljoin, urlparse
 from zoneinfo import ZoneInfo
 
 import dropbox
@@ -20,8 +23,22 @@ TZ = ZoneInfo("Europe/Rome")
 DROPBOX_ROOT = os.getenv("DROPBOX_ROOT", "/Quote_gpt").rstrip("/")
 TIMEOUT = (20, 90)
 ANTEPOST_SCHEDULE = "0 12,20 * * *"
+RESULTS_SCHEDULE = "0 9 * * *"
 MAIN_SCHEDULE = "50 7-23 * * *"
 BACKUP_SCHEDULE = "*/5 7-23 * * *"
+RESULTS_PAGE = "https://media.sportsdatapublishing.com/sisal/area-download/?id=9618626&h=utAnmoqMlz3shktrHy7UfO9JxdyN6fvA3_tl8-fsb-k&s=RISULTATI"
+
+
+class LinkParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in ("a", "iframe", "embed", "source"):
+            href = dict(attrs).get("href") or dict(attrs).get("src")
+            if href:
+                self.links.append(href)
 
 
 def get_dropbox_client() -> dropbox.Dropbox:
@@ -48,7 +65,7 @@ def ensure_folder(dbx: dropbox.Dropbox, path: str) -> None:
 
 
 def download_pdf(session: requests.Session, name: str, url: str) -> bytes:
-    response = session.get(url, timeout=TIMEOUT, headers={"User-Agent": "quote-archiver/1.0"})
+    response = session.get(url, timeout=TIMEOUT, headers={"User-Agent": "Mozilla/5.0 quote-archiver/1.0"})
     response.raise_for_status()
     data = response.content
     if not data.startswith(b"%PDF-"):
@@ -57,6 +74,34 @@ def download_pdf(session: requests.Session, name: str, url: str) -> bytes:
     if len(data) < 512:
         raise ValueError(f"{name}: PDF response is unexpectedly small ({len(data)} bytes)")
     return data
+
+
+def discover_results_pdfs(session: requests.Session) -> list[dict[str, str]]:
+    response = session.get(RESULTS_PAGE, timeout=TIMEOUT, headers={"User-Agent": "Mozilla/5.0 quote-archiver/1.0"})
+    response.raise_for_status()
+    parser = LinkParser()
+    parser.feed(response.text)
+    # Also inspect literal URLs embedded in page scripts/data attributes.
+    candidates = list(parser.links)
+    candidates.extend(re.findall(r"""(?:https?:)?//[^\s"'<>]+|(?:/|\.?\./)[^\s"'<>]+""", response.text))
+    found: dict[str, str] = {}
+    for raw in candidates:
+        url = urljoin(response.url, raw.replace("&amp;", "&"))
+        parsed = urlparse(url)
+        if parsed.netloc.lower() != "media.sportsdatapublishing.com" or not parsed.path.rstrip("/").endswith("/sisal/download"):
+            continue
+        item = parse_qs(parsed.query).get("I", [""])[0].strip().upper()
+        if item == "RISULTATI_CALCIO":
+            found["Risultati_Calcio"] = url
+        elif item in ("RISULTATI_ALTRI SPORT", "RISULTATI_ALTRI+SPORT"):
+            found["Risultati_Altri_Sport"] = url
+    missing = {"Risultati_Calcio", "Risultati_Altri_Sport"} - set(found)
+    if missing:
+        raise RuntimeError(
+            "Non sono riuscito a individuare nella pagina Risultati entrambi i PDF richiesti. "
+            f"Mancano: {', '.join(sorted(missing))}. Verificare se Sisal ha cambiato la pagina."
+        )
+    return [{"name": name, "url": found[name]} for name in ("Risultati_Calcio", "Risultati_Altri_Sport")]
 
 
 def marker_exists(dbx: dropbox.Dropbox, marker_path: str) -> bool:
@@ -76,15 +121,13 @@ def main() -> int:
     schedule = os.getenv("GITHUB_EVENT_SCHEDULE", "")
     event_name = os.getenv("GITHUB_EVENT_NAME", "")
     now = datetime.now(TZ)
-    scheduled_standard = schedule in (MAIN_SCHEDULE, BACKUP_SCHEDULE)
 
-    if schedule == ANTEPOST_SCHEDULE:
+    if schedule == RESULTS_SCHEDULE:
+        with requests.Session() as session:
+            sources = discover_results_pdfs(session)
+    elif schedule == ANTEPOST_SCHEDULE:
         sources = [item for item in all_sources if item["name"] == "Antepost"]
-        target = now
-        marker_path = None
     elif schedule == BACKUP_SCHEDULE:
-        # Backup ticks run every five minutes. Catch the :50 snapshot if the
-        # primary scheduled run is delayed, including a ten-minute rollover grace.
         if now.minute >= 50:
             target = now.replace(minute=50, second=0, microsecond=0)
         elif now.minute < 10:
@@ -103,10 +146,9 @@ def main() -> int:
         sources = [item for item in all_sources if item["name"] != "Antepost"]
         marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.standard_{target:%Y%m%d_%H}.done"
     elif event_name == "workflow_dispatch":
-        # Manual run deliberately archives all nine PDFs.
-        target = now
         sources = all_sources
-        marker_path = None
+        with requests.Session() as session:
+            sources += discover_results_pdfs(session)
     else:
         print(f"Unrecognized scheduled event ({schedule!r}); safely skipping.")
         return 0
@@ -146,7 +188,7 @@ def main() -> int:
         return 1
 
     if marker_path:
-        dbx.files_upload(b"completed\n", marker_path, mode=WriteMode.add, autorename=False, mute=True)
+        dbx.files_upload(b"completed\\n", marker_path, mode=WriteMode.add, autorename=False, mute=True)
         print(f"Marked archive slot complete: {marker_path}")
     return 0
 
