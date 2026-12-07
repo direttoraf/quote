@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "config" / "sources.json"
 TZ = ZoneInfo("Europe/Rome")
 DROPBOX_ROOT = os.getenv("DROPBOX_ROOT", "/Quote_gpt").rstrip("/")
-TIMEOUT = (20, 180)\nDOWNLOAD_ATTEMPTS = 3
+TIMEOUT = (20, 180)
+DOWNLOAD_ATTEMPTS = 3
 ANTEPOST_SCHEDULE = "0 12,20 * * *"
 RESULTS_SCHEDULE = "0 9 * * *"
 MAIN_SCHEDULE = "50 7-23 * * *"
