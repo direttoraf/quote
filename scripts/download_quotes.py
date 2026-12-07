@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "config" / "sources.json"
 TZ = ZoneInfo("Europe/Rome")
 DROPBOX_ROOT = os.getenv("DROPBOX_ROOT", "/Quote_gpt").rstrip("/")
-TIMEOUT = (20, 90)
+TIMEOUT = (20, 180)\nDOWNLOAD_ATTEMPTS = 3
 ANTEPOST_SCHEDULE = "0 12,20 * * *"
 RESULTS_SCHEDULE = "0 9 * * *"
 MAIN_SCHEDULE = "50 7-23 * * *"
@@ -65,15 +65,35 @@ def ensure_folder(dbx: dropbox.Dropbox, path: str) -> None:
 
 
 def download_pdf(session: requests.Session, name: str, url: str) -> bytes:
-    response = session.get(url, timeout=TIMEOUT, headers={"User-Agent": "Mozilla/5.0 quote-archiver/1.0"})
-    response.raise_for_status()
-    data = response.content
-    if not data.startswith(b"%PDF-"):
-        content_type = response.headers.get("Content-Type", "unknown")
-        raise ValueError(f"{name}: response is not a PDF (Content-Type: {content_type})")
-    if len(data) < 512:
-        raise ValueError(f"{name}: PDF response is unexpectedly small ({len(data)} bytes)")
-    return data
+    last_error = None
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        try:
+            response = session.get(
+                url,
+                timeout=TIMEOUT,
+                headers={"User-Agent": "Mozilla/5.0 quote-archiver/1.0"},
+            )
+            response.raise_for_status()
+            data = response.content
+            if not data.startswith(b"%PDF-"):
+                content_type = response.headers.get("Content-Type", "unknown")
+                raise ValueError(f"{name}: response is not a PDF (Content-Type: {content_type})")
+            if len(data) < 512:
+                raise ValueError(f"{name}: PDF response is unexpectedly small ({len(data)} bytes)")
+            return data
+        except requests.RequestException as exc:
+            last_error = exc
+            if attempt == DOWNLOAD_ATTEMPTS:
+                break
+            wait_seconds = 5 * attempt
+            print(
+                f"RETRY {name}: attempt {attempt}/{DOWNLOAD_ATTEMPTS} failed: {exc}; "
+                f"retrying in {wait_seconds}s",
+                file=sys.stderr,
+            )
+            import time
+            time.sleep(wait_seconds)
+    raise last_error
 
 
 def discover_results_pdfs(session: requests.Session) -> list[dict[str, str]]:
@@ -128,20 +148,26 @@ def main() -> int:
             sources = discover_results_pdfs(session)
     elif schedule == ANTEPOST_SCHEDULE:
         sources = [item for item in all_sources if item["name"] == "Antepost"]
+        marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.antepost_{now:%Y%m%d_%H}.done"
     elif schedule == BACKUP_SCHEDULE:
-        if now.minute >= 50:
+        # Recover Antepost for up to 30 minutes after its scheduled noon/evening slot.
+        if now.hour in (12, 20) and now.minute <= 30:
+            sources = [item for item in all_sources if item["name"] == "Antepost"]
+            marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.antepost_{now:%Y%m%d_%H}.done"
+        elif now.minute >= 50:
             target = now.replace(minute=50, second=0, microsecond=0)
         elif now.minute < 10:
             previous = now - timedelta(hours=1)
             target = previous.replace(minute=50, second=0, microsecond=0)
         else:
-            print("Backup check: outside the :50 recovery window; nothing to do.")
+            print("Backup check: outside the standard/Antepost recovery windows; nothing to do.")
             return 0
-        if not (7 <= target.hour <= 23) or target.date() != now.date():
-            print("Backup check: outside the configured daily archive hours; nothing to do.")
-            return 0
-        sources = [item for item in all_sources if item["name"] != "Antepost"]
-        marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.standard_{target:%Y%m%d_%H}.done"
+        if "sources" not in locals():
+            if not (7 <= target.hour <= 23) or target.date() != now.date():
+                print("Backup check: outside the configured daily archive hours; nothing to do.")
+                return 0
+            sources = [item for item in all_sources if item["name"] != "Antepost"]
+            marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.standard_{target:%Y%m%d_%H}.done"
     elif schedule == MAIN_SCHEDULE:
         target = now.replace(minute=50, second=0, microsecond=0)
         sources = [item for item in all_sources if item["name"] != "Antepost"]
