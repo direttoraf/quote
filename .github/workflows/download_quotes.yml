@@ -2,11 +2,15 @@ name: Archive Sisal quote PDFs
 
 on:
   schedule:
-    # Main eight PDFs: every hour at :50, from 07:50 through 23:50 Italy time.
+    # Primary standard archive: every hour at :50, 07:50–23:50 Italy time.
     - cron: "50 7-23 * * *"
       timezone: "Europe/Rome"
     # Antepost only: twice daily at 12:00 and 20:00 Italy time.
     - cron: "0 12,20 * * *"
+      timezone: "Europe/Rome"
+    # Recovery checks: every five minutes; the script acts only near :50
+    # and uses a Dropbox completion marker to prevent duplicate snapshots.
+    - cron: "*/5 7-23 * * *"
       timezone: "Europe/Rome"
   workflow_dispatch:
 
@@ -41,4 +45,5 @@ jobs:
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
           DROPBOX_ROOT: /quote_gpt
           GITHUB_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: python scripts/download_quotes.py
