@@ -29,9 +29,9 @@ The configured destination is `/quote_gpt`, matching the Dropbox folder path.
 ## Schedule
 
 - Eight standard PDFs: daily at minute 50 of every hour from 07:50 through 23:50 (Europe/Rome).
-- Antepost only: daily at 12:00 and 20:00 (Europe/Rome).
+- Risultati Calcio and Risultati Altri Sport: daily at 09:00 (Europe/Rome). Their current download URLs are rediscovered from the Sisal results landing page at each run, rather than stored permanently.\n- Antepost only: daily at 12:00 and 20:00 (Europe/Rome).
 - Recovery checks: every five minutes between 07:00 and 23:59. They act only in a short window around each :50 slot, retry a missed standard archive, and use a Dropbox completion marker to avoid duplicate hourly snapshots.
-- Manual run: downloads all nine PDFs.
+- Manual run: downloads all nine configured quote PDFs and also discovers and downloads the two current results PDFs.
 
 GitHub scheduled workflows can still be delayed or skipped by platform load. The recovery checks improve resilience but cannot guarantee exact-minute execution or recover from a prolonged GitHub outage. The script records failures in the Actions log and fails the run if any requested PDF cannot be downloaded or uploaded.
 
