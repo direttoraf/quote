@@ -5,7 +5,7 @@ on:
     # Primary standard archive: every hour at :50, 07:50–23:50 Italy time.
     - cron: "50 7-23 * * *"
       timezone: "Europe/Rome"
-    # Antepost only: twice daily at 12:00 and 20:00 Italy time.
+    # Daily results PDFs: discover the current download URLs from Sisal at 09:00 Italy time.\n    - cron: "0 9 * * *"\n      timezone: "Europe/Rome"\n    # Antepost only: twice daily at 12:00 and 20:00 Italy time.
     - cron: "0 12,20 * * *"
       timezone: "Europe/Rome"
     # Recovery checks: every five minutes; the script acts only near :50
