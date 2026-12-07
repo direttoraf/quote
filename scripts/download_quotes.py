@@ -149,12 +149,15 @@ def main() -> int:
             sources = discover_results_pdfs(session)
     elif schedule == ANTEPOST_SCHEDULE:
         sources = [item for item in all_sources if item["name"] == "Antepost"]
-        marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.antepost_{now:%Y%m%d_%H}.done"
+        # Keep the marker tied to the intended noon/evening slot even if GitHub starts late.
+        slot_hour = 12 if now.hour < 20 else 20
+        marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.antepost_{now:%Y%m%d}_{slot_hour:02d}.done"
     elif schedule == BACKUP_SCHEDULE:
         # Recover Antepost for up to 30 minutes after its scheduled noon/evening slot.
         if now.hour in (12, 20) and now.minute <= 30:
             sources = [item for item in all_sources if item["name"] == "Antepost"]
-            marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.antepost_{now:%Y%m%d_%H}.done"
+            slot_hour = now.hour
+            marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.antepost_{now:%Y%m%d}_{slot_hour:02d}.done"
         elif now.minute >= 50:
             target = now.replace(minute=50, second=0, microsecond=0)
         elif now.minute < 10:
