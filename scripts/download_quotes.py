@@ -186,13 +186,7 @@ def main() -> int:
     now = datetime.now(TZ)
     marker_path = None
 
-    if event_name == "push":
-        # Temporary one-file connectivity test for the user-supplied TOP PDF URL.
-        sources = [{
-            "name": "Calcio_Ris_Esatto_TOP",
-            "url": "https://landing.sisal.it/volantini/Scommesse_Sport/Quote/calcio%20ris.esatto%20per%20manifestazione%20TOP.pdf",
-        }]
-    elif schedule == RESULTS_SCHEDULE:
+    if schedule == RESULTS_SCHEDULE:
         with requests.Session() as session:
             configure_browser_session(session)
             sources = discover_results_pdfs(session)
