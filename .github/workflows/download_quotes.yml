@@ -15,6 +15,10 @@ on:
     - cron: "*/5 7-23 * * *"
       timezone: "Europe/Rome"
   workflow_dispatch:
+  # Temporary trigger for a one-PDF connectivity test; removed after verification.
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
