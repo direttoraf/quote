@@ -15,12 +15,6 @@ on:
     - cron: "*/5 7-23 * * *"
       timezone: "Europe/Rome"
   workflow_dispatch:
-  # Temporary: run the single TOP PDF connectivity test when the script changes.
-  push:
-    branches:
-      - main
-    paths:
-      - scripts/download_quotes.py
 
 permissions:
   contents: read
