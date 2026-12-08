@@ -65,16 +65,48 @@ def ensure_folder(dbx: dropbox.Dropbox, path: str) -> None:
         raise
 
 
+def configure_browser_session(session: requests.Session) -> None:
+    """Use ordinary browser navigation headers for Sisal's public PDF endpoints."""
+    session.headers.update({
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf,*/*;q=0.8",
+        "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+        "Upgrade-Insecure-Requests": "1",
+    })
+
+
 def download_pdf(session: requests.Session, name: str, url: str) -> bytes:
+    parsed_url = urlparse(url)
+    request_headers = {
+        "Referer": (
+            "https://landing.sisal.it/volantini/Scommesse_Sport/Quote/"
+            if parsed_url.netloc.lower() == "landing.sisal.it"
+            else RESULTS_PAGE
+        ),
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "same-origin",
+    }
     last_error = None
     for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
         try:
             response = session.get(
                 url,
                 timeout=TIMEOUT,
-                headers={"User-Agent": "Mozilla/5.0 quote-archiver/1.0"},
+                headers=request_headers,
+                allow_redirects=True,
             )
             response.raise_for_status()
+            print(
+                f"HTTP {response.status_code} {name}: final_url={response.url} "
+                f"content_type={response.headers.get('Content-Type', 'unknown')}"
+            )
             data = response.content
             if not data.startswith(b"%PDF-"):
                 content_type = response.headers.get("Content-Type", "unknown")
@@ -98,7 +130,17 @@ def download_pdf(session: requests.Session, name: str, url: str) -> bytes:
 
 
 def discover_results_pdfs(session: requests.Session) -> list[dict[str, str]]:
-    response = session.get(RESULTS_PAGE, timeout=TIMEOUT, headers={"User-Agent": "Mozilla/5.0 quote-archiver/1.0"})
+    response = session.get(
+        RESULTS_PAGE,
+        timeout=TIMEOUT,
+        headers={
+            "Referer": "https://www.sisal.it/",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "cross-site",
+        },
+        allow_redirects=True,
+    )
     response.raise_for_status()
     parser = LinkParser()
     parser.feed(response.text)
@@ -146,6 +188,7 @@ def main() -> int:
 
     if schedule == RESULTS_SCHEDULE:
         with requests.Session() as session:
+            configure_browser_session(session)
             sources = discover_results_pdfs(session)
     elif schedule == ANTEPOST_SCHEDULE:
         sources = [item for item in all_sources if item["name"] == "Antepost"]
@@ -179,6 +222,7 @@ def main() -> int:
     elif event_name == "workflow_dispatch":
         sources = all_sources
         with requests.Session() as session:
+            configure_browser_session(session)
             sources += discover_results_pdfs(session)
     else:
         print(f"Unrecognized scheduled event ({schedule!r}); safely skipping.")
@@ -200,6 +244,7 @@ def main() -> int:
     failures = []
     uploaded = 0
     with requests.Session() as session:
+        configure_browser_session(session)
         for item in sources:
             name, url = item["name"], item["url"]
             try:
