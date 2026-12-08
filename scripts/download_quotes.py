@@ -219,6 +219,9 @@ def main() -> int:
         target = now.replace(minute=50, second=0, microsecond=0)
         sources = [item for item in all_sources if item["name"] != "Antepost"]
         marker_path = f"{DROPBOX_ROOT}/{now:%Y-%m-%d}/.standard_{target:%Y%m%d_%H}.done"
+    elif event_name == "push":
+        # Temporary one-file connectivity test, triggered only by a repository push.
+        sources = [item for item in all_sources if item["name"] == "Tennis"]
     elif event_name == "workflow_dispatch":
         sources = all_sources
         with requests.Session() as session:
