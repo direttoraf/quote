@@ -1,0 +1,57 @@
+name: Test Playwright Sisal
+on:
+  push:
+    branches: [test-playwright-sisal]
+    paths: ['.github/workflows/test-playwright-sisal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright pypdf
+      - run: python -m playwright install --with-deps chromium
+      - name: Download original PDF
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pypdf import PdfReader
+          from pathlib import Path
+          import hashlib
+          url = 'https://landing.sisal.it/volantini/Scommesse_Sport/Quote/calcio%20ris.esatto%20per%20manifestazione%20TOP.pdf'
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(accept_downloads=True)
+              data = None
+              try:
+                  response = page.goto(url, wait_until='commit', timeout=45000)
+                  if response:
+                      print('HTTP', response.status)
+                      if response.ok:
+                          data = response.body()
+              except Exception as e:
+                  print(type(e).__name__, str(e))
+              if not data or not data.startswith(b'%PDF-'):
+                  response = page.request.get(url, timeout=45000)
+                  print('HTTP', response.status)
+                  response.raise_for_status() if hasattr(response, 'raise_for_status') else None
+                  if not response.ok:
+                      raise RuntimeError('HTTP '+str(response.status))
+                  data = response.body()
+              assert data.startswith(b'%PDF-'), 'Not a PDF'
+              path = Path('Calcio_Ris_Esatto_TOP.pdf')
+              path.write_bytes(data)
+              print('Pages:', len(PdfReader(path).pages), 'Bytes:', len(data), 'SHA256:', hashlib.sha256(data).hexdigest())
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sisal-playwright-test
+          path: Calcio_Ris_Esatto_TOP.pdf
+          if-no-files-found: error
+          retention-days: 3
